@@ -1,61 +1,73 @@
 using System.Text.Json;
 using ConsoleLibraryManagement.Interfaces;
 using ConsoleLibraryManagement.Models;
+using System.Collections.Concurrent;
 
 namespace ConsoleLibraryManagement.Repositories;
 
 public class JsonBookRepository : IBookRepository
 {
-private static readonly object _lock = new();
-private readonly string _filePath;
+    private static readonly ConcurrentDictionary<string, object>
+        FileLocks = new(
+            OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
 
-public JsonBookRepository(string filePath)
-{
-    _filePath = filePath;
-}
+    private readonly object _lock;
+    private readonly string _filePath;
 
-public Dictionary<string, Book> GetAll()
-{
-    lock (_lock)
+    public JsonBookRepository(string filePath)
     {
-        return Load();
-    }
-}
+        _filePath = Path.GetFullPath(filePath);
 
-public OperationResult Update(
-    Func<Dictionary<string, Book>, OperationResult> operation)
-{
-    lock (_lock)
+        _lock = FileLocks.GetOrAdd(
+            _filePath,
+            _ => new object());
+    }
+
+
+    public Dictionary<string, Book> GetAll()
     {
-        var books = Load();
-
-        var result = operation(books);
-
-        if (result.IsSuccess)
-            Save(books);
-
-        return result;
+        lock (_lock)
+        {
+            return Load();
+        }
     }
-}
 
-private Dictionary<string, Book> Load()
-{
-    if (!File.Exists(_filePath))
-        return new Dictionary<string, Book>();
+    public OperationResult Update(
+        Func<Dictionary<string, Book>, OperationResult> operation)
+    {
+        lock (_lock)
+        {
+            var books = Load();
 
-    var json = File.ReadAllText(_filePath);
+            var result = operation(books);
 
-    return JsonSerializer
-               .Deserialize<Dictionary<string, Book>>(json)
-           ?? new Dictionary<string, Book>();
-}
+            if (result.IsSuccess)
+                Save(books);
 
-private void Save(Dictionary<string, Book> books)
-{
-    var json = JsonSerializer.Serialize(
-        books,
-        new JsonSerializerOptions { WriteIndented = true });
+            return result;
+        }
+    }
 
-    File.WriteAllText(_filePath, json);
-}
+    private Dictionary<string, Book> Load()
+    {
+        if (!File.Exists(_filePath))
+            return new Dictionary<string, Book>();
+
+        var json = File.ReadAllText(_filePath);
+
+        return JsonSerializer
+                   .Deserialize<Dictionary<string, Book>>(json)
+               ?? new Dictionary<string, Book>();
+    }
+
+    private void Save(Dictionary<string, Book> books)
+    {
+        var json = JsonSerializer.Serialize(
+            books,
+            new JsonSerializerOptions { WriteIndented = true });
+
+        File.WriteAllText(_filePath, json);
+    }
 }

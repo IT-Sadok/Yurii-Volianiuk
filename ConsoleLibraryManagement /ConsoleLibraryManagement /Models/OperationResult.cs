@@ -11,7 +11,7 @@ public sealed class OperationResult
         IsSuccess = isSuccess;
         Message = message;
     }
-
+    
     public static OperationResult Ok(string message)
     {
         return new OperationResult(true, message);
