@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ConsoleLibraryManagement /ConsoleLibraryManagement.csproj" />
+  <Project Path="ConsoleLibraryManagement.Tests/ConsoleLibraryManagement.Tests.csproj" />
+</Solution>
